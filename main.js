@@ -83,6 +83,7 @@ const CENTERLINE_VIEW_PADDING_PX = 48;
 const CONFETTI_COLORS = ['#ffd95d', '#ff7b72', '#7bc6ff', '#7af6a1', '#fff2bf'];
 const CONFETTI_COUNT = 90;
 const CONFETTI_DURATION = 4;
+const GAME_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'z', 'Z', 'x', 'X']);
 
 let W = 0;
 let H = 0;
@@ -1585,6 +1586,11 @@ function setControlFlag(event, value) {
   else if (event.key === 'x' || event.key === 'X') input.brake = value;
 }
 
+function isEditableTarget(target) {
+  if (!(target instanceof Element)) return false;
+  return Boolean(target.closest('input:not([type="hidden"]), textarea, select, [contenteditable="true"]'));
+}
+
 function registerSteerTap(direction) {
   const now = performance.now() / 1000;
 
@@ -1670,6 +1676,9 @@ function clearTransientInputs() {
 
 function bindEvents() {
   addEventListener('keydown', (event) => {
+    if (!GAME_KEYS.has(event.key)) return;
+    if (isEditableTarget(event.target)) return;
+    event.preventDefault();
     if (event.repeat) return;
     handleSteerTap(event);
     handleGearShift(event);
@@ -1677,6 +1686,9 @@ function bindEvents() {
   });
 
   addEventListener('keyup', (event) => {
+    if (!GAME_KEYS.has(event.key)) return;
+    if (isEditableTarget(event.target)) return;
+    event.preventDefault();
     setControlFlag(event, 0);
   });
 

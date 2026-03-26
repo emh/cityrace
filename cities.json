@@ -1,0 +1,53 @@
+{
+  "defaultRadiusM": 10000,
+  "cities": [
+    {
+      "name": "Vancouver",
+      "country": "Canada",
+      "lat": 49.2827,
+      "lon": -123.1207
+    },
+    {
+      "name": "Oakland",
+      "country": "United States",
+      "lat": 37.8044,
+      "lon": -122.2711
+    },
+    {
+      "name": "San Francisco",
+      "country": "United States",
+      "lat": 37.7749,
+      "lon": -122.4194
+    },
+    {
+      "name": "Manhattan",
+      "country": "United States",
+      "lat": 40.7831,
+      "lon": -73.9712
+    },
+    {
+      "name": "Mexico City",
+      "country": "Mexico",
+      "lat": 19.4326,
+      "lon": -99.1332
+    },
+    {
+      "name": "Tokyo",
+      "country": "Japan",
+      "lat": 35.6762,
+      "lon": 139.6503
+    },
+    {
+      "name": "London",
+      "country": "United Kingdom",
+      "lat": 51.5072,
+      "lon": -0.1276
+    },
+    {
+      "name": "Paris",
+      "country": "France",
+      "lat": 48.8566,
+      "lon": 2.3522
+    }
+  ]
+}

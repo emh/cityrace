@@ -1,0 +1,920 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>OSM Racer</title>
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --panel: rgba(9, 13, 18, 0.82);
+      --text: #e9eef5;
+      --muted: #a9b6c7;
+      --road: #2a3544;
+      --roadEdge: #4e627c;
+      --focus: #4cc2ff;
+      --marker: #ffd24a;
+      --grass: #111820;
+      --good: #7af6a1;
+      --bad: #ff8b8b;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    #wrap {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(255,255,255,0.04), transparent 30%),
+        radial-gradient(circle at 80% 30%, rgba(255,255,255,0.03), transparent 24%),
+        linear-gradient(180deg, #0a0f14 0%, #0d131b 100%);
+    }
+
+    canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+
+    .hud {
+      position: absolute;
+      z-index: 10;
+      left: 12px;
+      top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-width: min(420px, calc(100vw - 24px));
+      pointer-events: none;
+    }
+
+    .panel {
+      background: var(--panel);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 16px;
+      padding: 12px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.28);
+      pointer-events: auto;
+    }
+
+    .title {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .title h1 {
+      font-size: 16px;
+      margin: 0;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .sub {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .stat {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 12px;
+      padding: 8px;
+    }
+
+    .stat .k {
+      font-size: 10px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .stat .v {
+      margin-top: 4px;
+      font-size: 16px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    button {
+      appearance: none;
+      border: 0;
+      border-radius: 12px;
+      padding: 10px 12px;
+      background: #1a2531;
+      color: var(--text);
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    button:hover { filter: brightness(1.08); }
+    button:active { transform: translateY(1px); }
+
+    select {
+      appearance: none;
+      width: 100%;
+      border: 1px solid rgba(255,255,255,0.10);
+      border-radius: 10px;
+      padding: 10px 12px;
+      background: #1a2531;
+      color: var(--text);
+      font-weight: 700;
+      font-size: 13px;
+    }
+
+    .tuning {
+      margin-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .controlRow {
+      display: grid;
+      grid-template-columns: 92px minmax(0, 1fr) 58px;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .controlRow label {
+      font-size: 10px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .controlRow input[type="range"] {
+      width: 100%;
+      accent-color: #8fd8ff;
+      margin: 0;
+    }
+
+    .controlRow .value {
+      text-align: right;
+      font-size: 12px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .controlRow .readout {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    #status {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.4;
+      min-height: 1.4em;
+      margin-top: 10px;
+    }
+
+    .legend {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+
+    .toast {
+      position: absolute;
+      left: 50%;
+      bottom: 24px;
+      transform: translateX(-50%);
+      z-index: 20;
+      background: rgba(9,13,18,0.9);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 14px;
+      padding: 10px 14px;
+      font-weight: 700;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.28);
+      opacity: 0;
+      transition: opacity 180ms ease;
+      pointer-events: none;
+    }
+
+    .toast.show { opacity: 1; }
+
+    .attrib {
+      position: absolute;
+      left: 12px;
+      bottom: 12px;
+      z-index: 10;
+      background: rgba(9,13,18,0.82);
+      border: 1px solid rgba(255,255,255,0.08);
+      color: var(--muted);
+      border-radius: 12px;
+      padding: 8px 10px;
+      font-size: 11px;
+    }
+
+    .attrib a { color: #8fd8ff; }
+
+    @media (max-width: 720px) {
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .hud { max-width: calc(100vw - 24px); }
+      .controlRow {
+        grid-template-columns: 84px minmax(0, 1fr) 52px;
+        gap: 8px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="wrap">
+    <canvas id="c"></canvas>
+
+    <div class="hud">
+      <div class="panel">
+        <div class="title">
+          <h1>OSM Racer</h1>
+          <div class="sub" id="cityLabel">Loading…</div>
+        </div>
+        <div class="sub">Async local tuning mode. This view loads pre-downloaded city files from <code>cities.json</code> and <code>data/</code> so the prototype no longer depends on live Overpass fetches at runtime.</div>
+
+        <div class="stats">
+          <div class="stat"><div class="k">City</div><div class="v" id="mapStat">—</div></div>
+          <div class="stat"><div class="k">Nodes</div><div class="v" id="nodeStat">0</div></div>
+          <div class="stat"><div class="k">Roads</div><div class="v" id="roadStat">0</div></div>
+          <div class="stat"><div class="k">Zoom</div><div class="v" id="zoomStat">0.00x</div></div>
+        </div>
+
+        <div class="controls">
+          <button id="reloadBtn">Reload data</button>
+          <button id="resetBtn">Reset controls</button>
+        </div>
+
+        <div class="tuning">
+          <div class="controlRow">
+            <label for="citySelect">City</label>
+            <select id="citySelect"></select>
+            <div class="value" id="cityMetaValue">0m</div>
+          </div>
+          <div class="controlRow">
+            <label for="zoomInput">Zoom</label>
+            <input id="zoomInput" type="range" min="0.025" max="10" step="0.05" value="1" />
+            <div class="value" id="zoomValue">2.00x</div>
+          </div>
+          <div class="controlRow">
+            <label for="offsetXInput">X offset</label>
+            <input id="offsetXInput" type="range" min="-600" max="600" step="10" value="0" />
+            <div class="value" id="offsetXValue">0</div>
+          </div>
+          <div class="controlRow">
+            <label for="offsetYInput">Y offset</label>
+            <input id="offsetYInput" type="range" min="-600" max="600" step="10" value="0" />
+            <div class="value" id="offsetYValue">0</div>
+          </div>
+          <div class="controlRow">
+            <label>Road shell</label>
+            <div class="readout">Auto from zoom</div>
+            <div class="value" id="roadShellValue">8px</div>
+          </div>
+          <div class="controlRow">
+            <label>Road fill</label>
+            <div class="readout">Auto from zoom</div>
+            <div class="value" id="roadFillValue">4px</div>
+          </div>
+          <div class="controlRow">
+            <label for="markerInput">Marker</label>
+            <input id="markerInput" type="range" min="4" max="24" step="1" value="10" />
+            <div class="value" id="markerValue">10px</div>
+          </div>
+        </div>
+
+        <div id="status"></div>
+
+        <div class="legend">
+          <span><span class="dot" style="background: var(--roadEdge)"></span>road shell</span>
+          <span><span class="dot" style="background: var(--road)"></span>road fill</span>
+          <span><span class="dot" style="background: var(--marker)"></span>fixed center</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="attrib">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a></div>
+    <div class="toast" id="toast"></div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('c');
+    const ctx = canvas.getContext('2d');
+
+    const cityLabel = document.getElementById('cityLabel');
+    const mapStat = document.getElementById('mapStat');
+    const nodeStat = document.getElementById('nodeStat');
+    const roadStat = document.getElementById('roadStat');
+    const zoomStat = document.getElementById('zoomStat');
+    const statusEl = document.getElementById('status');
+    const toastEl = document.getElementById('toast');
+
+    const defaults = {
+      zoom: 2,
+      offsetX: 0,
+      offsetY: 0,
+      markerSize: 10
+    };
+
+    const view = { ...defaults };
+    const ROAD_WIDTH_MIN_ZOOM = 0.25;
+    const ROAD_WIDTH_MAX_ZOOM = 5;
+    const ROAD_SHELL_MIN = 8;
+    const ROAD_SHELL_MAX = 50;
+    const ROAD_FILL_MIN = 4;
+    const ROAD_FILL_MAX = 40;
+
+    const ui = {
+      citySelect: document.getElementById('citySelect'),
+      cityMetaValue: document.getElementById('cityMetaValue'),
+      zoom: document.getElementById('zoomInput'),
+      zoomValue: document.getElementById('zoomValue'),
+      offsetX: document.getElementById('offsetXInput'),
+      offsetXValue: document.getElementById('offsetXValue'),
+      offsetY: document.getElementById('offsetYInput'),
+      offsetYValue: document.getElementById('offsetYValue'),
+      roadShellValue: document.getElementById('roadShellValue'),
+      roadFillValue: document.getElementById('roadFillValue'),
+      marker: document.getElementById('markerInput'),
+      markerValue: document.getElementById('markerValue'),
+      reload: document.getElementById('reloadBtn'),
+      reset: document.getElementById('resetBtn')
+    };
+
+    let W = 0;
+    let H = 0;
+    let DPR = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+    let toastTimer = 0;
+    let loadToken = 0;
+    let currentCityIndex = 0;
+
+    const cityManifest = {
+      defaultRadiusM: 0,
+      cities: []
+    };
+
+    const world = {
+      city: null,
+      nodes: new Map(),
+      adj: new Map(),
+      orderedRoadPolylines: [],
+      bbox: null,
+      focus: null,
+      ready: false
+    };
+
+    const cam = { x: 0, y: 0, zoom: 1 };
+
+    function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+    function dist(a, b) { const dx = a.x - b.x, dy = a.y - b.y; return Math.hypot(dx, dy); }
+    function slugify(value) {
+      return String(value || '')
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '');
+    }
+    function formatRadius(meters) {
+      if (!isFinite(meters)) return '0m';
+      if (meters >= 1000) {
+        const km = meters / 1000;
+        return (Number.isInteger(km) ? km.toFixed(0) : km.toFixed(1)) + 'km';
+      }
+      return Math.round(meters) + 'm';
+    }
+
+    function setStatus(msg, kind = 'muted') {
+      statusEl.textContent = msg;
+      statusEl.style.color = kind === 'bad' ? 'var(--bad)' : kind === 'good' ? 'var(--good)' : 'var(--muted)';
+    }
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      toastTimer = 2.0;
+    }
+
+    function resize() {
+      const rect = canvas.getBoundingClientRect();
+      W = Math.max(1, Math.round(rect.width));
+      H = Math.max(1, Math.round(rect.height));
+      DPR = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+      canvas.width = Math.round(W * DPR);
+      canvas.height = Math.round(H * DPR);
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    }
+
+    function mercatorProject(lat, lon, lat0) {
+      const R = 6378137;
+      const x = R * lon * Math.PI / 180 * Math.cos(lat0 * Math.PI / 180);
+      const y = R * lat * Math.PI / 180;
+      return { x, y };
+    }
+
+    function projectFocus(city) {
+      const p = mercatorProject(city.lat, city.lon, city.lat);
+      return { x: p.x, y: -p.y };
+    }
+
+    function buildBBox(nodes) {
+      let minX = Infinity;
+      let minY = Infinity;
+      let maxX = -Infinity;
+      let maxY = -Infinity;
+      for (const n of nodes.values()) {
+        if (n.x < minX) minX = n.x;
+        if (n.y < minY) minY = n.y;
+        if (n.x > maxX) maxX = n.x;
+        if (n.y > maxY) maxY = n.y;
+      }
+      return { minX, minY, maxX, maxY, w: maxX - minX, h: maxY - minY };
+    }
+
+    function toScreen(wx, wy) {
+      return {
+        x: W * 0.5 + (wx - cam.x) * cam.zoom,
+        y: H * 0.5 + (wy - cam.y) * cam.zoom
+      };
+    }
+
+    function normalizeManifestCity(rawCity, defaultRadiusM, index) {
+      if (!rawCity || typeof rawCity !== 'object') {
+        throw new Error('cities[' + index + '] must be an object');
+      }
+
+      const name = String(rawCity.name || '').trim();
+      const country = String(rawCity.country || '').trim();
+      const lat = Number(rawCity.lat);
+      const lon = Number(rawCity.lon);
+      const radiusM = rawCity.radiusM == null ? defaultRadiusM : Number(rawCity.radiusM);
+      const slug = rawCity.slug ? slugify(rawCity.slug) : slugify(name);
+
+      if (!name) throw new Error('cities[' + index + '] is missing name');
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+        throw new Error('cities[' + index + '] (' + name + ') must include numeric lat and lon');
+      }
+      if (!Number.isFinite(radiusM) || radiusM <= 0) {
+        throw new Error('cities[' + index + '] (' + name + ') must include a positive radiusM');
+      }
+      if (!slug) throw new Error('cities[' + index + '] (' + name + ') produced an empty slug');
+
+      return { name, country, lat, lon, radiusM, slug };
+    }
+
+    async function loadCityManifest() {
+      const res = await fetch('cities.json', { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status + ' while loading cities.json');
+
+      const parsed = await res.json();
+      const defaultRadiusM = Number(parsed.defaultRadiusM);
+      if (!Number.isFinite(defaultRadiusM) || defaultRadiusM <= 0) {
+        throw new Error('cities.json is missing a valid defaultRadiusM');
+      }
+
+      if (!Array.isArray(parsed.cities) || parsed.cities.length === 0) {
+        throw new Error('cities.json does not contain any cities');
+      }
+
+      cityManifest.defaultRadiusM = defaultRadiusM;
+      cityManifest.cities = parsed.cities.map((city, index) => normalizeManifestCity(city, defaultRadiusM, index));
+      currentCityIndex = clamp(currentCityIndex, 0, cityManifest.cities.length - 1);
+      syncCityOptions();
+    }
+
+    function syncCityOptions() {
+      ui.citySelect.innerHTML = '';
+      for (let i = 0; i < cityManifest.cities.length; i++) {
+        const city = cityManifest.cities[i];
+        const option = document.createElement('option');
+        option.value = String(i);
+        option.textContent = city.name;
+        ui.citySelect.appendChild(option);
+      }
+      ui.citySelect.value = String(currentCityIndex);
+    }
+
+    function parseOverpass(city, data) {
+      const rawNodes = new Map();
+      const ways = [];
+
+      for (const el of data.elements || []) {
+        if (el.type === 'node') {
+          const p = mercatorProject(el.lat, el.lon, city.lat);
+          rawNodes.set(el.id, { id: el.id, lat: el.lat, lon: el.lon, x: p.x, y: -p.y });
+        } else if (el.type === 'way' && Array.isArray(el.nodes) && el.nodes.length >= 2) {
+          ways.push({ id: el.id, nodes: el.nodes });
+        }
+      }
+
+      const nodes = new Map();
+      const adj = new Map();
+      const orderedRoadPolylines = [];
+
+      function addEdge(a, b, len) {
+        if (!adj.has(a)) adj.set(a, []);
+        if (!adj.has(b)) adj.set(b, []);
+        adj.get(a).push({ to: b, len });
+        adj.get(b).push({ to: a, len });
+      }
+
+      for (const way of ways) {
+        const poly = [];
+        for (let i = 0; i < way.nodes.length; i++) {
+          const id = way.nodes[i];
+          const node = rawNodes.get(id);
+          if (!node) continue;
+          nodes.set(id, node);
+          poly.push(node);
+          if (i > 0) {
+            const prev = rawNodes.get(way.nodes[i - 1]);
+            if (!prev) continue;
+            const len = dist(prev, node);
+            if (len > 2) addEdge(prev.id, node.id, len);
+          }
+        }
+        if (poly.length >= 2) orderedRoadPolylines.push(poly);
+      }
+
+      return { nodes, adj, orderedRoadPolylines };
+    }
+
+    function largestConnectedComponent(nodes, adj) {
+      const seen = new Set();
+      let best = [];
+
+      for (const id of nodes.keys()) {
+        if (seen.has(id) || !adj.has(id) || adj.get(id).length === 0) continue;
+
+        const comp = [];
+        const q = [id];
+        seen.add(id);
+
+        for (let i = 0; i < q.length; i++) {
+          const cur = q[i];
+          comp.push(cur);
+          for (const edge of adj.get(cur) || []) {
+            if (!seen.has(edge.to)) {
+              seen.add(edge.to);
+              q.push(edge.to);
+            }
+          }
+        }
+
+        if (comp.length > best.length) best = comp;
+      }
+
+      return new Set(best);
+    }
+
+    function filterToComponent(parsed, component) {
+      const nodes = new Map();
+      const adj = new Map();
+      const orderedRoadPolylines = [];
+
+      for (const id of component) {
+        nodes.set(id, parsed.nodes.get(id));
+      }
+
+      for (const id of component) {
+        const edges = (parsed.adj.get(id) || []).filter((edge) => component.has(edge.to));
+        if (edges.length) adj.set(id, edges);
+      }
+
+      for (const poly of parsed.orderedRoadPolylines) {
+        const filtered = poly.filter((node) => component.has(node.id));
+        if (filtered.length >= 2) orderedRoadPolylines.push(filtered);
+      }
+
+      return { nodes, adj, orderedRoadPolylines };
+    }
+
+    function computeZoom() {
+      return clamp(view.zoom, 0.25, 8);
+    }
+
+    function getRoadStrokeWidths() {
+      const zoom = world.focus ? cam.zoom : computeZoom();
+      const t = clamp((zoom - ROAD_WIDTH_MIN_ZOOM) / (ROAD_WIDTH_MAX_ZOOM - ROAD_WIDTH_MIN_ZOOM), 0, 1);
+      const shell = ROAD_SHELL_MIN + (ROAD_SHELL_MAX - ROAD_SHELL_MIN) * t;
+      const fill = ROAD_FILL_MIN + (ROAD_FILL_MAX - ROAD_FILL_MIN) * t;
+      return { shell, fill };
+    }
+
+    function syncCamera() {
+      if (!world.focus) return;
+      cam.x = world.focus.x + view.offsetX;
+      cam.y = world.focus.y + view.offsetY;
+      cam.zoom = computeZoom();
+      zoomStat.textContent = cam.zoom.toFixed(2) + 'x';
+    }
+
+    function drawBackgroundGrid() {
+      const step = 120;
+      const widthWorld = W / Math.max(cam.zoom, 0.001);
+      const heightWorld = H / Math.max(cam.zoom, 0.001);
+      const minX = cam.x - widthWorld * 0.5;
+      const maxX = cam.x + widthWorld * 0.5;
+      const minY = cam.y - heightWorld * 0.5;
+      const maxY = cam.y + heightWorld * 0.5;
+      const startX = Math.floor(minX / step) * step;
+      const endX = Math.ceil(maxX / step) * step;
+      const startY = Math.floor(minY / step) * step;
+      const endY = Math.ceil(maxY / step) * step;
+
+      ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+
+      for (let x = startX; x <= endX; x += step) {
+        const a = toScreen(x, startY);
+        const b = toScreen(x, endY);
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+      }
+
+      for (let y = startY; y <= endY; y += step) {
+        const a = toScreen(startX, y);
+        const b = toScreen(endX, y);
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+      }
+
+      ctx.stroke();
+    }
+
+    function drawRoads() {
+      const strokeWidths = getRoadStrokeWidths();
+
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      ctx.strokeStyle = 'rgba(78, 98, 124, 0.55)';
+      ctx.lineWidth = strokeWidths.shell;
+      ctx.beginPath();
+      for (const poly of world.orderedRoadPolylines) {
+        for (let i = 0; i < poly.length; i++) {
+          const s = toScreen(poly[i].x, poly[i].y);
+          if (i === 0) ctx.moveTo(s.x, s.y);
+          else ctx.lineTo(s.x, s.y);
+        }
+      }
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(42, 53, 68, 0.95)';
+      ctx.lineWidth = strokeWidths.fill;
+      ctx.beginPath();
+      for (const poly of world.orderedRoadPolylines) {
+        for (let i = 0; i < poly.length; i++) {
+          const s = toScreen(poly[i].x, poly[i].y);
+          if (i === 0) ctx.moveTo(s.x, s.y);
+          else ctx.lineTo(s.x, s.y);
+        }
+      }
+      ctx.stroke();
+    }
+
+    function drawFocusMarker() {
+      if (!world.focus) return;
+      const s = toScreen(world.focus.x, world.focus.y);
+      const r = view.markerSize;
+      const cross = r + 10;
+
+      ctx.strokeStyle = 'rgba(76, 194, 255, 0.9)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(s.x - cross, s.y);
+      ctx.lineTo(s.x - r - 3, s.y);
+      ctx.moveTo(s.x + r + 3, s.y);
+      ctx.lineTo(s.x + cross, s.y);
+      ctx.moveTo(s.x, s.y - cross);
+      ctx.lineTo(s.x, s.y - r - 3);
+      ctx.moveTo(s.x, s.y + r + 3);
+      ctx.lineTo(s.x, s.y + cross);
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(255, 210, 74, 0.95)';
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(9,13,18,0.95)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    function render() {
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = 'var(--grass)';
+      ctx.fillRect(0, 0, W, H);
+
+      if (!world.ready) {
+        ctx.fillStyle = 'rgba(255,255,255,0.07)';
+        ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = 'rgba(255,255,255,0.9)';
+        ctx.font = '700 22px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Loading street data…', W / 2, H / 2);
+        return;
+      }
+
+      drawBackgroundGrid();
+      drawRoads();
+      drawFocusMarker();
+    }
+
+    async function loadSelectedCity() {
+      const city = cityManifest.cities[currentCityIndex];
+      if (!city) throw new Error('No city selected');
+
+      const token = ++loadToken;
+      world.ready = false;
+      cityLabel.textContent = city.name + ', ' + city.country;
+      mapStat.textContent = city.name;
+      ui.cityMetaValue.textContent = formatRadius(city.radiusM);
+      setStatus('Loading downloaded data for ' + city.name + '…');
+
+      try {
+        const res = await fetch(`data/${city.slug}.overpass.json`, { cache: 'no-store' });
+        if (!res.ok) {
+          throw new Error('HTTP ' + res.status + ' while loading data/' + city.slug + '.overpass.json');
+        }
+        const data = await res.json();
+        if (token !== loadToken) return;
+
+        const sourceCity = data.cityrace ? {
+          name: data.cityrace.name || city.name,
+          country: data.cityrace.country || city.country,
+          lat: Number(data.cityrace.lat),
+          lon: Number(data.cityrace.lon),
+          radiusM: Number(data.cityrace.radiusM)
+        } : city;
+        const parsed = parseOverpass(sourceCity, data);
+        const component = largestConnectedComponent(parsed.nodes, parsed.adj);
+        if (component.size < 20) throw new Error('Street network too small');
+
+        const filtered = filterToComponent(parsed, component);
+        world.city = {
+          ...city,
+          ...sourceCity,
+          radiusM: Number.isFinite(sourceCity.radiusM) ? sourceCity.radiusM : city.radiusM
+        };
+        world.nodes = filtered.nodes;
+        world.adj = filtered.adj;
+        world.orderedRoadPolylines = filtered.orderedRoadPolylines;
+        world.bbox = buildBBox(filtered.nodes);
+        world.focus = projectFocus(world.city);
+        world.ready = true;
+
+        nodeStat.textContent = String(world.nodes.size);
+        roadStat.textContent = String(world.orderedRoadPolylines.length);
+        ui.cityMetaValue.textContent = formatRadius(world.city.radiusM);
+        syncCamera();
+        setStatus('Loaded local data for ' + world.city.name + ' with ' + world.nodes.size + ' nodes.', 'good');
+        showToast(city.name + ' view ready');
+      } catch (err) {
+        console.error(err);
+        if (token !== loadToken) return;
+        nodeStat.textContent = '0';
+        roadStat.textContent = '0';
+        zoomStat.textContent = '0.00x';
+        const fileHint = location.protocol === 'file:' ? ' Serve the folder over HTTP instead of file://.' : '';
+        setStatus('Could not load downloaded city data. Run the downloader first and verify the file exists.' + fileHint, 'bad');
+      }
+    }
+
+    function syncControls() {
+      const strokeWidths = getRoadStrokeWidths();
+
+      ui.zoom.value = String(view.zoom);
+      ui.offsetX.value = String(view.offsetX);
+      ui.offsetY.value = String(view.offsetY);
+      ui.marker.value = String(view.markerSize);
+
+      ui.zoomValue.textContent = view.zoom.toFixed(2) + 'x';
+      ui.offsetXValue.textContent = String(Math.round(view.offsetX));
+      ui.offsetYValue.textContent = String(Math.round(view.offsetY));
+      ui.roadShellValue.textContent = Math.round(strokeWidths.shell) + 'px';
+      ui.roadFillValue.textContent = Math.round(strokeWidths.fill) + 'px';
+      ui.markerValue.textContent = Math.round(view.markerSize) + 'px';
+    }
+
+    function updateViewFromInputs() {
+      view.zoom = Number(ui.zoom.value);
+      view.offsetX = Number(ui.offsetX.value);
+      view.offsetY = Number(ui.offsetY.value);
+      view.markerSize = Number(ui.marker.value);
+      syncControls();
+      syncCamera();
+    }
+
+    function bindUI() {
+      const liveControls = [
+        ui.zoom,
+        ui.offsetX,
+        ui.offsetY,
+        ui.marker
+      ];
+
+      for (const input of liveControls) {
+        input.addEventListener('input', updateViewFromInputs);
+      }
+
+      ui.citySelect.addEventListener('change', () => {
+        currentCityIndex = Number(ui.citySelect.value) || 0;
+        loadSelectedCity();
+      });
+
+      ui.reload.addEventListener('click', () => {
+        updateViewFromInputs();
+        loadSelectedCity();
+      });
+
+      ui.reset.addEventListener('click', () => {
+        Object.assign(view, defaults);
+        syncControls();
+        syncCamera();
+        setStatus('Controls reset to defaults.');
+      });
+    }
+
+    async function init() {
+      setStatus('Loading city manifest…');
+      await loadCityManifest();
+      await loadSelectedCity();
+    }
+
+    let lastT = performance.now() / 1000;
+    function frame() {
+      const now = performance.now() / 1000;
+      const dt = Math.min(0.033, now - lastT);
+      lastT = now;
+
+      if (toastTimer > 0) {
+        toastTimer -= dt;
+        if (toastTimer <= 0) toastEl.classList.remove('show');
+      }
+
+      if (world.ready) syncCamera();
+      render();
+      requestAnimationFrame(frame);
+    }
+
+    resize();
+    syncControls();
+    bindUI();
+    addEventListener('resize', () => {
+      resize();
+      syncCamera();
+    });
+    frame();
+    init().catch((err) => {
+      console.error(err);
+      const fileHint = location.protocol === 'file:' ? ' Serve the folder over HTTP instead of file://.' : '';
+      setStatus('Could not initialize local city data.' + fileHint, 'bad');
+    });
+  </script>
+</body>
+</html>

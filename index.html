@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>City Race</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div id="app">
+    <section class="mapPane">
+      <canvas id="game"></canvas>
+
+      <div class="mapTopBar">
+        <div class="mapActions">
+          <button id="resetBtn" type="button" aria-label="Reset and load a new city">
+            <svg class="controlIcon controlIconReset" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+              <path d="M3 3v5h5" />
+            </svg>
+            <span class="srOnly">Reset</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="attrib">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a></div>
+      <div class="toast" id="toast"></div>
+    </section>
+
+    <span class="srOnly" id="phaseStat">Loading</span>
+    <span class="srOnly" id="status">Loading city manifest…</span>
+    <section class="dashboard">
+      <div class="telemetryCard telemetryCardSpeed">
+        <div class="speedometer" id="speedMeter" aria-hidden="true">
+          <div class="speedArc"></div>
+          <div class="speedTicks">
+            <span class="tick tick1"></span>
+            <span class="tick tick2"></span>
+            <span class="tick tick3"></span>
+            <span class="tick tick4"></span>
+            <span class="tick tick5"></span>
+          </div>
+          <div class="speedNeedle" id="speedNeedle"></div>
+          <div class="speedHub"></div>
+        </div>
+        <span class="srOnly" id="speedStat">0</span>
+      </div>
+
+      <div class="telemetryCard telemetryCardCenter">
+        <div class="cityName" id="cityLabel">Loading…</div>
+        <div class="timeReadout" id="timeStat">00:00:00</div>
+      </div>
+
+      <div class="telemetryCard telemetryCardCompass">
+        <div class="compassDial">
+          <div class="compassRing"></div>
+          <div class="compassArrow" id="compassArrow"></div>
+          <div class="compassDistance" id="compassDistance">0m</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="controlsDock">
+      <div class="controlCluster pedals">
+        <button class="controlBtn controlBtnGas" id="gasBtn" type="button" aria-label="Gas">
+          <span class="controlText">Z</span>
+        </button>
+        <button class="controlBtn controlBtnBrake" id="brakeBtn" type="button" aria-label="Brake">
+          <span class="controlText">X</span>
+        </button>
+      </div>
+
+      <div class="controlCluster gears">
+        <button class="controlBtn controlBtnGear" id="driveBtn" type="button" aria-label="Drive">
+          <svg class="controlIcon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 18v-6H5l7-7 7 7h-4v6H9z" />
+          </svg>
+        </button>
+        <button class="controlBtn controlBtnGear" id="reverseBtn" type="button" aria-label="Reverse">
+          <svg class="controlIcon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M15 6v6h4l-7 7-7-7h4V6h6z" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="controlCluster steering">
+        <button class="controlBtn controlBtnSteer" id="leftBtn" type="button" aria-label="Steer left">
+          <svg class="controlIcon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M18 15h-6v4l-7-7 7-7v4h6v6z" />
+          </svg>
+        </button>
+        <button class="controlBtn controlBtnSteer" id="rightBtn" type="button" aria-label="Steer right">
+          <svg class="controlIcon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 9h6V5l7 7-7 7v-4H6V9z" />
+          </svg>
+        </button>
+      </div>
+    </section>
+
+    <section class="finishOverlay" id="finishOverlay" aria-hidden="true">
+      <div class="finishCard">
+        <div class="finishEyebrow">Finish</div>
+        <div class="finishTitle" id="finishTitle">City Complete</div>
+        <div class="finishStats">
+          <div class="finishStat">
+            <span class="finishStatLabel">Time</span>
+            <span class="finishStatValue" id="finishTime">00:00:00</span>
+          </div>
+          <div class="finishStat">
+            <span class="finishStatLabel">Crashes</span>
+            <span class="finishStatValue" id="finishCrashes">0</span>
+          </div>
+          <div class="finishStat">
+            <span class="finishStatLabel">Distance</span>
+            <span class="finishStatValue" id="finishDistance">0m</span>
+          </div>
+        </div>
+        <button class="finishButton" id="finishNextBtn" type="button">Next City</button>
+      </div>
+    </section>
+
+    <span class="srOnly" id="gearStat">D</span>
+    <span class="srOnly" id="distanceStat">0m</span>
+    <span class="srOnly" id="roadStat">0</span>
+    <input id="maxSpeedInput" type="hidden" value="75" />
+    <span class="srOnly" id="maxSpeedValue">75</span>
+    <input id="bufferInput" type="hidden" value="1" />
+    <span class="srOnly" id="bufferValue">1.00x</span>
+  </div>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
